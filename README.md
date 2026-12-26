@@ -1,106 +1,53 @@
-# 🦊 frontend-template
+# Adressbuch
 
-[![coverage](https://raw.githubusercontent.com/schlaufuchs26/frontend-template/badge/coverage.svg)](https://github.com/schlaufuchs26/frontend-template/actions/workflows/test.yml?query=branch%3Amain)
+Three real addresses from one country, written the way that country writes
+them: no country name, no flag. Read the postcode, the street word and the
+order of things, then name the country.
 
-Minimal [Bun](https://bun.sh) + TypeScript + React starter for static web projects. Ships to GitHub Pages, devs locally with HMR.
+Live: https://schlaufuchs26.github.io/adressbuch/
 
-## Quick Start
+## How to play
 
-```bash
-curl -fsSL https://bun.sh/install | bash  # if you haven't already
+Eight rounds per game, drawn from a pool of 38 countries. Three guesses per
+round pay 1000, 600 and 300 points. Two hints cost 120 each: the continent and
+the languages. A wrong guess spends a try and names the country you picked;
+three wrong guesses end the round at 0. The reveal explains the format behind
+the addresses: postcode shape, number order, script and street words.
 
-git clone https://github.com/schlaufuchs26/frontend-template.git
-cd frontend-template
-bun install
-bun dev
-```
+## Two ways in
 
-Open [http://localhost:3000](http://localhost:3000).
+1. **Read the mechanics.** The postcode's shape, the place of the house number
+   and the script narrow the country before a word is translated: 1234 AB is the
+   Netherlands, A1A 1A1 is Canada, 00-000 with a hyphen is Poland, 110 00 with a
+   space is Czechia, 5+3 with a hyphen is Brazil and 4+3 is Portugal. A player
+   without specialist knowledge can sort the shapes by eye.
+2. **Read the words.** Street words and town names anchor the language area:
+   Rue, Via, Calle, Straße, ul., ул., Jalan, Jl., Đường, ถนน, شارع. A town you
+   know (Wien, Kraków, Guadalajara, Sendai) confirms the country when the
+   postcode is unfamiliar.
 
-## Structure
+Route 1 needs no specialist knowledge at all; route 2 draws on general
+knowledge of languages and places. Each reveal states the rule, so the next
+round's postcode is one you have already read.
 
-```
-index.html          — entry point for dev server and production build
-frontend.tsx         — React app (TSX)
-package.json        — React 19 + dev tooling
-tsconfig.json       — strict TS, ESNext
-bunfig.toml         — test preload + coverage thresholds
-biome.json          — formatter + linter config
-knip.json           — dead code detection
-playwright.config.ts — browser-test config (dev-server, Chromium path)
-.githooks/          — pre-commit hook (runs bun run checks)
-.github/workflows/  — CI: test, e2e, lint, typecheck, deploy, dead code
-scripts/            — coverage report + badge generators
-tests/              — Happy DOM + Testing Library setup, component tests
-e2e/                — Playwright browser tests (real Chromium)
-```
+## Data
 
-## Scripts
+`src/data/rounds.ts` holds 38 rounds of three addresses each, with a reveal
+sentence per round. Streets and towns are real; postcodes were checked against
+postal-code lookups for the less familiar formats (Argentina's CPA, Ireland's
+Eircode, Mexico's colonia format, Norway's 4-digit codes). `src/data/countries.ts`
+carries 150 countries with continent and main language for the type-ahead and
+the two hints.
 
-| Command | What it does |
-|---|---|
-| `bun dev` | Dev server with HMR on :3000 |
-| `bun run build` | Bundle index.html → dist/ (minified, production React) |
-| `bun test` | Run tests |
-| `bun run test:e2e` | Browser tests in real Chromium (needs a browser) |
-| `bun run test:coverage` | Text coverage report |
-| `bun run test:ci` | Generate coverage/lcov.info for CI |
-| `bun run checks` | Format + typecheck + lint + dead code + tests |
+## Tests
 
-### Production build
+- `tests/game.test.ts`: normalisation, alias lookup, type-ahead, scoring, seeded
+  round picking.
+- `tests/data.test.ts`: every round has a known country, three addresses and a
+  reveal; no address line prints the answer's name or an alias.
+- `tests/frontend.test.tsx`: intro, wrong guesses, hints, three-strike loss, a
+  full 8-round run and restart.
+- `e2e/smoke.playwright.ts`: real Chromium boot, type-ahead, and the three cards
+  side by side inside a 1280x757 viewport.
 
-`bun run build` clears `dist/`, then bundles with `--minify` and pins
-`process.env.NODE_ENV="production"`. Both flags are required: without them
-React ships its development build, which for this template is 975 kB with
-prop-type checks and dev warnings instead of 186 kB (measured 2026-09-11,
-Bun 1.3.13). Verify a build with `grep -c "process.env" dist/*.js` (prints
-0 when the define applied); `tests/build.test.ts` runs the build and fails
-on dev-only code.
-
-## Deploy
-
-Push to `main` and GitHub Actions deploys to Pages automatically:
-
-- **Build:** `bun install && bun run build`
-- **Deploy:** `dist/` → `https://schlaufuchs26.github.io/frontend-template/`
-
-Manual trigger: Actions → Deploy to GitHub Pages → Run workflow.
-
-## Testing
-
-Bun's built-in test runner + Happy DOM + Testing Library. Pre-configured in `bunfig.toml`. Tests auto-discover: `*.test.{ts,tsx}`, `*.spec.{ts,tsx}`.
-
-```bash
-bun test                   # run all tests
-bun run test:coverage      # text coverage report
-bun run test:ci            # generate coverage/lcov.info
-bun test --watch           # watch mode
-```
-
-### Coverage
-
-Thresholds enforced at 80% lines/functions/statements. On every push to `main`, the workflow generates a badge and force-pushes it to the `badge` branch — a single orphan commit, no history clutter. PRs get a sticky comment with per-file coverage.
-
-### Browser tests (Playwright)
-
-`bun run test:e2e` drives real Chromium against the dev server:
-`playwright.config.ts` starts `bun index.html` on port 4173, and
-`e2e/smoke.playwright.ts` checks the app boots, the counter reacts to a real
-click, and the shell centers without overflowing a 1280x757 laptop viewport.
-happy-dom has no layout engine, so geometry regressions pass every unit test;
-this suite is where they get caught. When a project outgrows the template,
-keep the file's shape and replace the assertions with that project's layout
-contract.
-
-CI installs Playwright's Chromium (`bunx playwright install --with-deps
-chromium`). On a box that ships Chromium via nix, like the fuchs host, set
-`PLAYWRIGHT_CHROMIUM_PATH` or rely on the default
-`/home/exedev/.nix-profile/bin/chromium` when it exists. A failing run uploads
-its HTML report as a workflow artifact.
-
-## Philosophy
-
-- **Zero-config dev server.** `bun index.html` gives you HMR, TSX transpilation, SPA routing, and bundling with no setup.
-- **No framework lock-in.** Just React. Swap to Vue, Svelte, or vanilla — change `frontend.tsx` and go.
-- **HTML-first.** Same `index.html` is the dev entry point and the build entry point. No dual files, no glue code.
-- **Grows with you.** Start here, add Tailwind, shadcn, whatever. No scaffolding to undo.
+Run `bun run checks`, `bun run test:e2e`, `bun run build`.

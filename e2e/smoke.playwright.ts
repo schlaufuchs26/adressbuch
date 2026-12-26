@@ -1,17 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * Boot smoke test for the template in a real browser (ticket #1197).
+ * Boot smoke test for Adressbuch in a real browser.
  *
- * The template's job is to prove the stack works end to end: dev server,
- * TSX transpilation, React mount, event handling, CSS layout. The happy-dom
- * suite in `tests/` covers component logic; these checks cover the browser
- * only. When a project grows out of the template, keep this file's shape and
- * swap the assertions for that project's real layout contract; see the
- * AnomalyGuessr suite (game repo, ticket #1193) for a worked example.
- *
- * Laptop viewport: 1366x768 minus browser chrome, the common reviewer size
- * and short enough to catch a layout that only fits a tall window.
+ * happy-dom covers the game logic and the React flow; this file covers what
+ * only a layout engine sees: the three address cards sit side by side on a
+ * laptop screen, the type-ahead opens, and the round fits 1280x757 without
+ * scrolling sideways or down.
  */
 
 const LAPTOP = { width: 1280, height: 757 };
@@ -23,40 +18,42 @@ test("the app boots in a real browser", async ({ page }) => {
   await page.setViewportSize(LAPTOP);
   await page.goto("/");
 
-  // React mounted into #root and rendered the app; a broken bundle or a
-  // missing TSX transform would leave the element empty.
   await expect(page.locator("#root")).not.toBeEmpty();
   await expect(
-    page.getByRole("heading", { name: "Bun + TypeScript + React" }),
+    page.getByRole("heading", { name: "Three addresses, one country" }),
   ).toBeVisible();
-  await expect(page).toHaveTitle("Bun + TS Template");
-
-  // An uncaught exception on load is a failure even if the markup looks fine.
+  await expect(page).toHaveTitle(/Adressbuch/);
   expect(pageErrors).toEqual([]);
 });
 
-test("the counter button is interactive", async ({ page }) => {
-  await page.setViewportSize(LAPTOP);
-  await page.goto("/");
-
-  const button = page.getByRole("button");
-  await expect(button).toHaveText("clicks: 0");
-
-  await button.click();
-  await expect(button).toHaveText("clicks: 1");
-
-  await button.click();
-  await expect(button).toHaveText("clicks: 2");
-});
-
-test("the shell centers the app without overflowing the laptop viewport", async ({
+test("a round shows three envelopes and answers the type-ahead", async ({
   page,
 }) => {
   await page.setViewportSize(LAPTOP);
   await page.goto("/");
+  await page.getByRole("button", { name: "Open the address book" }).click();
 
-  // The template's layout contract: content centered on both axes and the
-  // page never scrolls. A stray margin or a 100vw child breaks this.
+  await expect(page.getByText("Round 1 of 8")).toBeVisible();
+  await expect(page.locator(".address-card")).toHaveCount(3);
+
+  const input = page.getByLabel("Country");
+  await input.fill("Narnia");
+  await page.getByRole("button", { name: "Guess" }).click();
+  await expect(page.getByText("Pick a country from the list.")).toBeVisible();
+
+  await input.fill("Ger");
+  await expect(page.getByRole("button", { name: "Germany" })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Germany" })
+    .dispatchEvent("mousedown");
+  await expect(page.getByText(/Not Germany\.|Solved/)).toBeVisible();
+});
+
+test("the round screen fits the laptop viewport", async ({ page }) => {
+  await page.setViewportSize(LAPTOP);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open the address book" }).click();
+
   const doc = await page.evaluate(() => {
     const el = document.scrollingElement;
     return {
@@ -69,8 +66,11 @@ test("the shell centers the app without overflowing the laptop viewport", async 
   expect(doc.scrollWidth).toBeLessThanOrEqual(doc.innerWidth);
   expect(doc.scrollHeight).toBeLessThanOrEqual(doc.innerHeight + 1);
 
-  const root = await page.locator("#root").boundingBox();
-  if (!root) throw new Error("the app root has no layout box");
-  const center = root.x + root.width / 2;
-  expect(Math.abs(center - LAPTOP.width / 2)).toBeLessThanOrEqual(1);
+  const tops = await page
+    .locator(".address-card")
+    .evaluateAll((cards) =>
+      cards.map((card) => Math.round(card.getBoundingClientRect().top)),
+    );
+  expect(tops).toHaveLength(3);
+  expect(new Set(tops).size).toBe(1);
 });
